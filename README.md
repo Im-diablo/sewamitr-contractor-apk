@@ -162,17 +162,6 @@ The app includes test data in `database/setup.sql`:
 - Test civic issues
 - Various issue categories
 
-### Test Credentials
-
-**Worker Accounts:**
-```
-Email: worker1@sewamitr.com (Rajesh Kumar - Roads)
-Email: worker2@sewamitr.com (Priya Sharma - Water)
-Email: worker3@sewamitr.com (Amit Singh - Waste)
-Email: supervisor@sewamitr.com (Dr. Sunita Devi - Admin)
-Password: Create these accounts in Supabase Auth
-```
-
 ## 🤝 Contributing
 
 1. Fork the repository
@@ -181,22 +170,5 @@ Password: Create these accounts in Supabase Auth
 4. Test thoroughly
 5. Submit a pull request
 
-## 📄 License
-
-MIT License - see [LICENSE](LICENSE) file for details.
-
-## 🆘 Support
-
-- 📧 Email: support@sewamitr.com
-- 🐛 Issues: [GitHub Issues](https://github.com/Sewamitr/worker-apk/issues)
-- 📖 Docs: [Flutter Documentation](https://docs.flutter.dev/)
-
-## 🔄 Version History
-
-- **v1.0.0** - Initial release with core features
-- **v1.1.0** - Added web support and multi-language
-- **v1.2.0** - Enhanced image compression and offline support
-
----
 
 Made with ❤️ by the SewaMitr Team
