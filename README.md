@@ -1,45 +1,73 @@
-# SewaMitr Worker App
+# SewaMitr Worker App 🚀
 
-A Flutter mobile application for field workers to update civic issue progress.
+A Flutter mobile and web application for field workers to update civic issue progress in real-time.
 
-## Features
+## ✨ Features
 
-- 📋 View assigned civic issues
-- 📸 Upload progress photos
-- 📍 View issue location on map
-- 📊 Track progress (0-100%)
-- ✅ Update issue status
-- 🌐 Multi-language support (English/Hindi)
+- 📋 **Issue Management** - View assigned civic issues with detailed information
+- 📸 **Progress Photos** - Upload before/after photos with automatic compression
+- 📍 **Location Mapping** - View issue locations on interactive maps
+- 📊 **Progress Tracking** - Update progress from 0-100% with status changes
+- 🔄 **Real-time Updates** - Instant synchronization with Supabase backend
+- 🌐 **Multi-language** - Support for English and Hindi
+- 📱 **Cross-platform** - Works on Android, iOS, and web browsers
 
-## Setup
+## 🛠️ Tech Stack
 
-### 1. Install Dependencies
+- **Frontend**: Flutter 3.0+
+- **Backend**: Supabase (PostgreSQL)
+- **State Management**: Provider
+- **Maps**: OpenStreetMap
+- **UI**: Google Fonts, Material Design
+- **Image Processing**: Built-in compression
+
+## 🚀 Quick Start
+
+### Prerequisites
+
+- Flutter SDK 3.0+
+- Dart SDK 3.0+
+- Supabase account
+- Android Studio / VS Code
+
+### 1. Clone Repository
+
+```bash
+git clone https://github.com/Sewamitr/worker-apk.git
+cd worker-apk
+```
+
+### 2. Install Dependencies
+
 ```bash
 flutter pub get
 ```
 
-### 2. Configure Supabase
-Copy your Supabase credentials to `.env`:
+### 3. Setup Supabase
+
+1. Create a new Supabase project
+2. Run the SQL script from `database/setup.sql` in your Supabase SQL editor
+3. Copy `.env.example` to `.env` and add your credentials:
+
 ```env
 SUPABASE_URL=https://your-project-id.supabase.co
 SUPABASE_ANON_KEY=your-anon-key-here
 ```
 
-### 3. Run the App
+### 4. Run the App
+
 ```bash
-# Debug mode
+# Mobile (Android/iOS)
 flutter run
 
-# Release mode
-flutter run --release
-```
+# Web Browser
+flutter run -d chrome
 
-### 4. Build APK
-```bash
+# Release Build
 flutter build apk --release
 ```
 
-## App Structure
+## 📁 Project Structure
 
 ```
 lib/
@@ -47,7 +75,7 @@ lib/
 ├── models/
 │   └── issue_model.dart      # Issue data model
 ├── services/
-│   ├── auth_service.dart     # Authentication
+│   ├── auth_service.dart     # Authentication service
 │   ├── issue_service.dart    # Issue management
 │   └── language_service.dart # Localization
 ├── screens/
@@ -66,30 +94,92 @@ lib/
     └── image_optimizer.dart  # Image compression
 ```
 
-## Database Requirements
+## 🗄️ Database Schema
 
-Your Supabase `issues` table should have:
-- `assigned_to` (UUID) - Worker user ID
-- `update_logs` (JSONB) - Array of update logs
-- `progress` (INTEGER) - 0-100
-- `status` (TEXT) - pending, in_progress, completed
+The app uses the following main tables in Supabase:
 
-## Permissions
+- **`issues`** - Main issues table with worker assignments
+- **`users`** - Worker authentication and profiles
+- **`categories`** - Issue categories and types
 
-The app requires:
-- Camera (for progress photos)
-- Storage (read/write images)
-- Location (view issue locations)
-- Internet (Supabase connection)
+See `database/setup.sql` for complete schema and test data.
 
-## Tech Stack
+## 📱 App Permissions
 
-- Flutter 3.0+
-- Supabase (Backend)
-- Provider (State Management)
-- OpenStreetMap (Maps)
-- Google Fonts
+- **Camera** - For capturing progress photos
+- **Storage** - Read/write images
+- **Location** - View issue locations on map
+- **Internet** - Supabase connection
 
-## License
+## 🔧 Configuration
 
-MIT
+### Environment Variables
+
+```env
+SUPABASE_URL=your-supabase-url
+SUPABASE_ANON_KEY=your-anon-key
+```
+
+### Build Configuration
+
+- **Android**: Minimum SDK 21 (Android 5.0)
+- **iOS**: Minimum iOS 11.0
+- **Web**: Modern browsers with JavaScript enabled
+
+## 🚀 Deployment
+
+### Android APK
+
+```bash
+flutter build apk --release
+```
+
+### Web Deployment
+
+```bash
+flutter build web --release
+```
+
+Deploy the `build/web` folder to any static hosting service.
+
+## 🧪 Testing
+
+The app includes test data in `database/setup.sql`:
+- Sample worker accounts
+- Test civic issues
+- Various issue categories
+
+### Test Credentials
+
+```
+Email: worker1@sewamitr.com
+Password: password123
+```
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Test thoroughly
+5. Submit a pull request
+
+## 📄 License
+
+MIT License - see [LICENSE](LICENSE) file for details.
+
+## 🆘 Support
+
+- 📧 Email: support@sewamitr.com
+- 🐛 Issues: [GitHub Issues](https://github.com/Sewamitr/worker-apk/issues)
+- 📖 Docs: [Flutter Documentation](https://docs.flutter.dev/)
+
+## 🔄 Version History
+
+- **v1.0.0** - Initial release with core features
+- **v1.1.0** - Added web support and multi-language
+- **v1.2.0** - Enhanced image compression and offline support
+
+---
+
+Made with ❤️ by the SewaMitr Team

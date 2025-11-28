@@ -46,3 +46,18 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/.gradle/
+/android/.kotlin/
+/android/local.properties
+
+# Unnecessary platform folders
+/linux/
+/macos/
+/windows/
+/test/
+
+# Flutter metadata
+.metadata
+.flutter-plugins-dependencies
+worker_app.iml
+analysis_options.yaml
