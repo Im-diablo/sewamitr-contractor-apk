@@ -45,9 +45,22 @@ flutter pub get
 
 ### 3. Setup Supabase
 
-1. Create a new Supabase project
-2. Run the SQL script from `database/setup.sql` in your Supabase SQL editor
-3. Copy `.env.example` to `.env` and add your credentials:
+1. **Create a Supabase Project**: Go to [Supabase](https://supabase.com/) and create a new project.
+2. **Run Main Database Setup**:
+   - Open the SQL Editor in Supabase.
+   - Copy and paste the content of `db.sql` (from the root or main app directory) and run it. This creates the core tables (`users`, `issues`, etc.).
+3. **Run Worker App Setup**:
+   - Open `database/setup.sql` from this project.
+   - Copy and paste its content into the Supabase SQL Editor and run it.
+   - This script adds worker-specific columns (`role`, `assigned_to`), functions, and policies.
+   - See `database/DATABASE_SETUP.md` for detailed documentation.
+4. **Create Storage Bucket**:
+   - Go to Storage in Supabase.
+   - Create a new public bucket named `sewamitr`.
+5. **Configure Environment Variables**:
+   - Copy `.env.example` to `.env`.
+   - Get your Project URL and Anon Key from Supabase Project Settings > API.
+   - Update `.env`:
 
 ```env
 SUPABASE_URL=https://your-project-id.supabase.co
@@ -151,9 +164,13 @@ The app includes test data in `database/setup.sql`:
 
 ### Test Credentials
 
+**Worker Accounts:**
 ```
-Email: worker1@sewamitr.com
-Password: password123
+Email: worker1@sewamitr.com (Rajesh Kumar - Roads)
+Email: worker2@sewamitr.com (Priya Sharma - Water)
+Email: worker3@sewamitr.com (Amit Singh - Waste)
+Email: supervisor@sewamitr.com (Dr. Sunita Devi - Admin)
+Password: Create these accounts in Supabase Auth
 ```
 
 ## 🤝 Contributing
