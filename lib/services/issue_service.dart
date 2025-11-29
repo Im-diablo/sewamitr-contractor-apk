@@ -62,10 +62,10 @@ class IssueService {
         timestamp: DateTime.now(),
       );
 
-      // Get current issue to append update log
+      // Get current issue to append update log and get user_id for notification
       final issue = await _supabase
           .from('issues')
-          .select('update_logs')
+          .select('user_id, update_logs, category, description') // Added description
           .eq('id', issueId)
           .single();
 
@@ -80,8 +80,35 @@ class IssueService {
             'progress': progress,
             'update_logs': updateLogs,
             'updated_at': DateTime.now().toIso8601String(),
+            if (status == 'completed') 'completed_at': DateTime.now().toIso8601String(),
           })
           .eq('id', issueId);
+          
+      // Send notification to user
+      if (issue['user_id'] != null) {
+        final category = issue['category']?.toString().toUpperCase() ?? 'ISSUE';
+        
+        // Get first 2 words of description
+        final rawDesc = issue['description']?.toString() ?? '';
+        final words = rawDesc.trim().split(RegExp(r'\s+')); // Split by whitespace
+        final truncatedDesc = words.length > 2 
+            ? '${words.take(2).join(' ')}...' 
+            : rawDesc;
+
+        final title = 'UPDATE: $category: $truncatedDesc';
+        final baseMessage = 'Your issue is now $progress% complete ($status)';
+        final finalMessage = '$baseMessage\n\nMessage from worker: $description';
+
+        await _supabase.from('notifications').insert({
+          'user_id': issue['user_id'],
+          'issue_id': issueId,
+          'title': title,
+          'message': finalMessage,
+          'type': 'progress',
+          'is_read': false,
+          'created_at': DateTime.now().toIso8601String(),
+        });
+      }
 
       return true;
     } catch (e) {

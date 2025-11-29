@@ -55,111 +55,114 @@ class _AssignedIssuesScreenState extends State<AssignedIssuesScreen> {
     final languageService = context.watch<LanguageService>();
 
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            expandedHeight: 160.0,
-            floating: false,
-            pinned: true,
-            backgroundColor: AppTheme.background,
-            flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: const BoxDecoration(
-                  gradient: AppTheme.primaryGradient,
-                ),
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Text(
-                          languageService.translate('assigned_issues'),
-                          style: GoogleFonts.outfit(
-                            color: Colors.white,
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
+      body: RefreshIndicator(
+        onRefresh: _loadAssignedIssues,
+        child: CustomScrollView(
+          slivers: [
+            SliverAppBar(
+              expandedHeight: 160.0,
+              floating: false,
+              pinned: true,
+              backgroundColor: AppTheme.background,
+              flexibleSpace: FlexibleSpaceBar(
+                background: Container(
+                  decoration: const BoxDecoration(
+                    gradient: AppTheme.primaryGradient,
+                  ),
+                  child: SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            languageService.translate('assigned_issues'),
+                            style: GoogleFonts.outfit(
+                              color: Colors.white,
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${_assignedIssues.length} ${_assignedIssues.length == 1 ? 'issue' : 'issues'} assigned',
-                          style: const TextStyle(color: Colors.white70, fontSize: 14),
-                        ),
-                      ],
+                          const SizedBox(height: 4),
+                          Text(
+                            '${_assignedIssues.length} ${_assignedIssues.length == 1 ? 'issue' : 'issues'} assigned',
+                            style: const TextStyle(color: Colors.white70, fontSize: 14),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
 
-          // Filter Chips
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _buildFilterChip('all', 'All', _assignedIssues.length),
-                    const SizedBox(width: 8),
-                    _buildFilterChip('pending', 'Pending', 
-                      _assignedIssues.where((i) => i.status == 'pending').length),
-                    const SizedBox(width: 8),
-                    _buildFilterChip('in_progress', 'In Progress', 
-                      _assignedIssues.where((i) => i.status == 'in_progress').length),
-                    const SizedBox(width: 8),
-                    _buildFilterChip('completed', 'Completed', 
-                      _assignedIssues.where((i) => i.status == 'completed').length),
-                  ],
+            // Filter Chips
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _buildFilterChip('all', 'All', _assignedIssues.length),
+                      const SizedBox(width: 8),
+                      _buildFilterChip('pending', 'Pending', 
+                        _assignedIssues.where((i) => i.status == 'pending').length),
+                      const SizedBox(width: 8),
+                      _buildFilterChip('in_progress', 'In Progress', 
+                        _assignedIssues.where((i) => i.status == 'in_progress').length),
+                      const SizedBox(width: 8),
+                      _buildFilterChip('completed', 'Completed', 
+                        _assignedIssues.where((i) => i.status == 'completed').length),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
 
-          if (_isLoading)
-            const SliverFillRemaining(
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_filteredIssues.isEmpty)
-            SliverFillRemaining(
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.assignment_outlined, size: 64, color: Colors.grey[300]),
-                    const SizedBox(height: 16),
-                    Text(
-                      _filterStatus == 'all' 
-                        ? 'No issues assigned yet'
-                        : 'No ${_filterStatus.replaceAll('_', ' ')} issues',
-                      style: TextStyle(color: Colors.grey[500]),
-                    ),
-                  ],
+            if (_isLoading)
+              const SliverFillRemaining(
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_filteredIssues.isEmpty)
+              SliverFillRemaining(
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.assignment_outlined, size: 64, color: Colors.grey[300]),
+                      const SizedBox(height: 16),
+                      Text(
+                        _filterStatus == 'all' 
+                          ? 'No issues assigned yet'
+                          : 'No ${_filterStatus.replaceAll('_', ' ')} issues',
+                        style: TextStyle(color: Colors.grey[500]),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final issue = _filteredIssues[index];
+                    return FadeInSlide(
+                      delay: index * 0.1,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        child: _buildIssueCard(issue),
+                      ),
+                    );
+                  },
+                  childCount: _filteredIssues.length,
                 ),
               ),
-            )
-          else
-            SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final issue = _filteredIssues[index];
-                  return FadeInSlide(
-                    delay: index * 0.1,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: _buildIssueCard(issue),
-                    ),
-                  );
-                },
-                childCount: _filteredIssues.length,
-              ),
-            ),
-            
-          const SliverPadding(padding: EdgeInsets.only(bottom: 80)),
-        ],
+              
+            const SliverPadding(padding: EdgeInsets.only(bottom: 80)),
+          ],
+        ),
       ),
     );
   }
@@ -220,6 +223,20 @@ class _AssignedIssuesScreenState extends State<AssignedIssuesScreen> {
   Widget _buildIssueCard(IssueModel issue) {
     return GestureDetector(
       onTap: () async {
+        // Check if locked
+        if (issue.status == 'completed' && issue.completedAt != null) {
+          final difference = DateTime.now().difference(issue.completedAt!);
+          if (difference.inHours >= 48) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('This issue is locked and cannot be updated.'),
+                backgroundColor: Colors.grey,
+              ),
+            );
+            return;
+          }
+        }
+
         await Navigator.push(
           context,
           MaterialPageRoute(
@@ -347,27 +364,65 @@ class _AssignedIssuesScreenState extends State<AssignedIssuesScreen> {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: AppTheme.primary.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.edit, size: 14, color: AppTheme.primary),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Update',
-                              style: GoogleFonts.inter(
-                                color: AppTheme.primary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                      // Check if issue is locked (completed > 48 hours ago)
+                      Builder(
+                        builder: (context) {
+                          bool isLocked = false;
+                          if (issue.status == 'completed' && issue.completedAt != null) {
+                            final difference = DateTime.now().difference(issue.completedAt!);
+                            if (difference.inHours >= 48) {
+                              isLocked = true;
+                            }
+                          }
+
+                          if (isLocked) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: Colors.grey[200],
+                                borderRadius: BorderRadius.circular(12),
                               ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.lock, size: 14, color: Colors.grey[600]),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Locked',
+                                    style: GoogleFonts.inter(
+                                      color: Colors.grey[600],
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: AppTheme.primary.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                          ],
-                        ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.edit, size: 14, color: AppTheme.primary),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Update',
+                                  style: GoogleFonts.inter(
+                                    color: AppTheme.primary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
                       ),
                     ],
                   ),

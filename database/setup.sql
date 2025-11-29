@@ -53,9 +53,9 @@ BEGIN
   END IF;
 END $$;
 
--- Add update_logs column
+-- Add completed_at column
 ALTER TABLE issues 
-ADD COLUMN IF NOT EXISTS update_logs JSONB DEFAULT '[]'::jsonb;
+ADD COLUMN IF NOT EXISTS completed_at TIMESTAMP WITH TIME ZONE;
 
 -- ============================================
 -- 2. CREATE INDEXES
@@ -64,6 +64,7 @@ ADD COLUMN IF NOT EXISTS update_logs JSONB DEFAULT '[]'::jsonb;
 CREATE INDEX IF NOT EXISTS idx_issues_assigned_to ON issues(assigned_to);
 CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
 CREATE INDEX IF NOT EXISTS idx_issues_status ON issues(status);
+CREATE INDEX IF NOT EXISTS idx_issues_completed_at ON issues(completed_at);
 
 -- ============================================
 -- 3. RLS POLICIES
@@ -77,6 +78,11 @@ DROP POLICY IF EXISTS "Authenticated users can assign issues" ON issues;
 -- Allow workers to update assigned issues
 CREATE POLICY "Workers can update assigned issues" ON issues
   FOR UPDATE 
+  USING (assigned_to = auth.uid());
+
+-- Allow workers to view assigned issues
+CREATE POLICY "Workers can view assigned issues" ON issues
+  FOR SELECT
   USING (assigned_to = auth.uid());
 
 -- ============================================
@@ -157,13 +163,26 @@ DROP TRIGGER IF EXISTS issue_progress_notification ON issues;
 -- Notify when issue is assigned
 CREATE OR REPLACE FUNCTION notify_issue_assigned()
 RETURNS TRIGGER AS $$
+DECLARE
+  desc_words text[];
+  truncated_desc text;
 BEGIN
   IF NEW.assigned_to IS NOT NULL AND (OLD.assigned_to IS NULL OR OLD.assigned_to != NEW.assigned_to) THEN
+    
+    -- Calculate truncated description (First 2 words or full text)
+    desc_words := regexp_split_to_array(trim(NEW.description), '\s+');
+    IF array_length(desc_words, 1) > 2 THEN
+      truncated_desc := desc_words[1] || ' ' || desc_words[2] || '...';
+    ELSE
+      truncated_desc := NEW.description;
+    END IF;
+
+    -- Notify the Citizen (User)
     INSERT INTO notifications (user_id, issue_id, title, message, type)
     VALUES (
       NEW.user_id,
       NEW.id,
-      'Issue Assigned',
+      format('ASSIGNED: %s: %s', UPPER(NEW.category), truncated_desc),
       'Your issue has been assigned to a worker.',
       'info'
     );
@@ -177,28 +196,10 @@ AFTER UPDATE ON issues
 FOR EACH ROW
 EXECUTE FUNCTION notify_issue_assigned();
 
--- Notify when progress is updated
-CREATE OR REPLACE FUNCTION notify_issue_updated()
-RETURNS TRIGGER AS $$
-BEGIN
-  IF NEW.progress != OLD.progress OR NEW.status != OLD.status THEN
-    INSERT INTO notifications (user_id, issue_id, title, message, type)
-    VALUES (
-      NEW.user_id,
-      NEW.id,
-      'Issue Update',
-      format('Your issue is now %s%% complete (%s)', NEW.progress, NEW.status),
-      'success'
-    );
-  END IF;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-CREATE TRIGGER issue_progress_notification
-AFTER UPDATE ON issues
-FOR EACH ROW
-EXECUTE FUNCTION notify_issue_updated();
+-- NOTE: Progress notifications are now handled by the client app
+-- to include custom messages and descriptions.
+-- The database trigger for progress updates has been removed to avoid duplicates.
+DROP FUNCTION IF EXISTS notify_issue_updated;
 
 -- ============================================
 -- 6. HELPER VIEWS

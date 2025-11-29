@@ -32,11 +32,27 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
   late String _selectedStatus;
   late double _progress;
 
+  bool _isEditable = true;
+  String? _restrictionMessage;
+
   @override
   void initState() {
     super.initState();
     _selectedStatus = widget.issue.status;
     _progress = widget.issue.progress.toDouble();
+    _checkEditability();
+  }
+
+  void _checkEditability() {
+    if (widget.issue.status == 'completed' && widget.issue.completedAt != null) {
+      final difference = DateTime.now().difference(widget.issue.completedAt!);
+      if (difference.inHours >= 48) {
+        setState(() {
+          _isEditable = false;
+          _restrictionMessage = 'This issue was completed more than 48 hours ago and can no longer be updated.';
+        });
+      }
+    }
   }
 
   @override
@@ -44,6 +60,8 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
     _descriptionController.dispose();
     super.dispose();
   }
+
+  bool _isSubmitting = false;
 
   Future<void> _pickImage(ImageSource source) async {
     final picker = ImagePicker();
@@ -54,7 +72,7 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
           if (kIsWeb) {
             setState(() => _imageFiles.add(file));
           } else {
-            final compressed = await ImageOptimizer.compressImage(file, quality: 70, maxWidth: 1024, maxHeight: 1024);
+            final compressed = await ImageOptimizer.compressImage(file, quality: 50, maxWidth: 800, maxHeight: 800);
             if (mounted) setState(() => _imageFiles.add(compressed ?? file));
           }
         }
@@ -65,7 +83,7 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
         if (kIsWeb) {
           setState(() => _imageFiles.add(pickedFile));
         } else {
-          final compressed = await ImageOptimizer.compressImage(pickedFile, quality: 70, maxWidth: 1024, maxHeight: 1024);
+          final compressed = await ImageOptimizer.compressImage(pickedFile, quality: 50, maxWidth: 800, maxHeight: 800);
           setState(() => _imageFiles.add(compressed ?? pickedFile));
         }
       }
@@ -108,8 +126,22 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
   }
 
   Future<void> _submitUpdate() async {
+    if (!_isEditable) return; // Prevent submission if not editable
+    if (_isSubmitting) return; 
     if (!_formKey.currentState!.validate()) return;
 
+    // Check if images are added
+    if (_imageFiles.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please add at least one photo of the work done'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    _isSubmitting = true;
     setState(() => _isLoading = true);
 
     try {
@@ -144,6 +176,7 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
           ),
         );
       } else {
+        _isSubmitting = false;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Failed to update issue'),
@@ -152,6 +185,7 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
         );
       }
     } catch (e) {
+      _isSubmitting = false;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: $e')),
@@ -177,6 +211,34 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Restriction Message
+            if (_restrictionMessage != null)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.red.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.red.withOpacity(0.3)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.lock_clock, color: Colors.red),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _restrictionMessage!,
+                        style: const TextStyle(
+                          color: Colors.red,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
             // Original Issue Details
             Container(
               margin: const EdgeInsets.all(16),
@@ -334,45 +396,51 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
                     const SizedBox(height: 24),
 
                     // Image Upload
-                    FadeInSlide(
-                      delay: 0.1,
-                      child: GestureDetector(
-                        onTap: _showImageSourceDialog,
-                        child: Container(
-                          height: 120,
-                          decoration: BoxDecoration(
-                            color: Colors.grey[100],
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: Colors.grey[300]!),
-                          ),
-                          child: _imageFiles.isNotEmpty
-                              ? Stack(
-                                  children: [
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(20),
-                                      child: kIsWeb
-                                          ? Image.network(_imageFiles.first.path, fit: BoxFit.cover, width: double.infinity)
-                                          : Image.file(File(_imageFiles.first.path), fit: BoxFit.cover, width: double.infinity),
-                                    ),
-                                    if (_imageFiles.length > 1)
-                                      Positioned(
-                                        bottom: 8, right: 8,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                          decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
-                                          child: Text('+${_imageFiles.length - 1}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                    IgnorePointer(
+                      ignoring: !_isEditable,
+                      child: Opacity(
+                        opacity: _isEditable ? 1.0 : 0.5,
+                        child: FadeInSlide(
+                          delay: 0.1,
+                          child: GestureDetector(
+                            onTap: _showImageSourceDialog,
+                            child: Container(
+                              height: 120,
+                              decoration: BoxDecoration(
+                                color: Colors.grey[100],
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: Colors.grey[300]!),
+                              ),
+                              child: _imageFiles.isNotEmpty
+                                  ? Stack(
+                                      children: [
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(20),
+                                          child: kIsWeb
+                                              ? Image.network(_imageFiles.first.path, fit: BoxFit.cover, width: double.infinity)
+                                              : Image.file(File(_imageFiles.first.path), fit: BoxFit.cover, width: double.infinity),
                                         ),
-                                      ),
-                                  ],
-                                )
-                              : Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(Icons.add_photo_alternate, size: 32, color: Colors.grey[400]),
-                                    const SizedBox(height: 4),
-                                    Text('Add Progress Photos', style: TextStyle(color: Colors.grey[600], fontSize: 12)),
-                                  ],
-                                ),
+                                        if (_imageFiles.length > 1)
+                                          Positioned(
+                                            bottom: 8, right: 8,
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                              decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
+                                              child: Text('+${_imageFiles.length - 1}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                                            ),
+                                          ),
+                                      ],
+                                    )
+                                  : Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.add_photo_alternate, size: 32, color: Colors.grey[400]),
+                                        const SizedBox(height: 4),
+                                        Text('Add Progress Photos', style: TextStyle(color: Colors.grey[600], fontSize: 12)),
+                                      ],
+                                    ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -426,140 +494,153 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
                     const SizedBox(height: 24),
 
                     // Progress Slider
-                    FadeInSlide(
-                      delay: 0.3,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    IgnorePointer(
+                      ignoring: !_isEditable,
+                      child: Opacity(
+                        opacity: _isEditable ? 1.0 : 0.5,
+                        child: FadeInSlide(
+                          delay: 0.3,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                'Progress',
-                                style: GoogleFonts.inter(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.grey[700],
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.primary.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  '${_progress.toInt()}%',
-                                  style: const TextStyle(
-                                    color: AppTheme.primary,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'Progress',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.grey[700],
+                                    ),
                                   ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.primary.withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      '${_progress.toInt()}%',
+                                      style: const TextStyle(
+                                        color: AppTheme.primary,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              SliderTheme(
+                                data: SliderTheme.of(context).copyWith(
+                                  activeTrackColor: AppTheme.primary,
+                                  inactiveTrackColor: Colors.grey[200],
+                                  thumbColor: AppTheme.primary,
+                                  overlayColor: AppTheme.primary.withOpacity(0.2),
+                                  trackHeight: 8,
+                                ),
+                                child: Slider(
+                                  value: _progress,
+                                  min: 0,
+                                  max: 100,
+                                  divisions: 20,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      _progress = value;
+                                      if (_progress == 100) {
+                                        _selectedStatus = 'completed';
+                                      } else if (_progress > 0) {
+                                        _selectedStatus = 'in_progress';
+                                      } else {
+                                        _selectedStatus = 'pending';
+                                      }
+                                    });
+                                  },
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          SliderTheme(
-                            data: SliderTheme.of(context).copyWith(
-                              activeTrackColor: AppTheme.primary,
-                              inactiveTrackColor: Colors.grey[200],
-                              thumbColor: AppTheme.primary,
-                              overlayColor: AppTheme.primary.withOpacity(0.2),
-                              trackHeight: 8,
-                            ),
-                            child: Slider(
-                              value: _progress,
-                              min: 0,
-                              max: 100,
-                              divisions: 20,
-                              onChanged: (value) {
-                                setState(() {
-                                  _progress = value;
-                                  if (_progress == 100) {
-                                    _selectedStatus = 'completed';
-                                  } else if (_progress > 0) {
-                                    _selectedStatus = 'in_progress';
-                                  } else {
-                                    _selectedStatus = 'pending';
-                                  }
-                                });
-                              },
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
 
                     const SizedBox(height: 24),
 
                     // Description Field
-                    FadeInSlide(
-                      delay: 0.4,
-                      child: TextFormField(
-                        controller: _descriptionController,
-                        decoration: const InputDecoration(
-                          labelText: 'Update Notes',
-                          alignLabelWithHint: true,
-                          prefixIcon: Icon(Icons.notes_outlined),
-                          hintText: 'Describe the work done...',
+                    IgnorePointer(
+                      ignoring: !_isEditable,
+                      child: Opacity(
+                        opacity: _isEditable ? 1.0 : 0.5,
+                        child: FadeInSlide(
+                          delay: 0.4,
+                          child: TextFormField(
+                            controller: _descriptionController,
+                            decoration: const InputDecoration(
+                              labelText: 'Update Notes',
+                              alignLabelWithHint: true,
+                              prefixIcon: Icon(Icons.notes_outlined),
+                              hintText: 'Describe the work done...',
+                            ),
+                            maxLines: 4,
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Please enter update notes';
+                              }
+                              return null;
+                            },
+                          ),
                         ),
-                        maxLines: 4,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please enter update notes';
-                          }
-                          return null;
-                        },
                       ),
                     ),
 
                     const SizedBox(height: 32),
 
                     // Submit Button
-                    FadeInSlide(
-                      delay: 0.5,
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: ScaleButton(
-                          onPressed: _isLoading ? null : _submitUpdate,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            decoration: BoxDecoration(
-                              gradient: AppTheme.primaryGradient,
-                              borderRadius: BorderRadius.circular(16),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppTheme.primary.withOpacity(0.3),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: _isLoading
-                                ? const Center(
-                                    child: SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child: CircularProgressIndicator(
-                                        color: Colors.white,
-                                        strokeWidth: 2,
-                                      ),
-                                    ),
-                                  )
-                                : Text(
-                                    'Submit Update',
-                                    style: GoogleFonts.outfit(
-                                      color: Colors.white,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                    textAlign: TextAlign.center,
+                    if (_isEditable)
+                      FadeInSlide(
+                        delay: 0.5,
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: ScaleButton(
+                            onPressed: _isLoading ? null : _submitUpdate,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              decoration: BoxDecoration(
+                                gradient: AppTheme.primaryGradient,
+                                borderRadius: BorderRadius.circular(16),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppTheme.primary.withOpacity(0.3),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4),
                                   ),
+                                ],
+                              ),
+                              child: _isLoading
+                                  ? const Center(
+                                      child: SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: CircularProgressIndicator(
+                                          color: Colors.white,
+                                          strokeWidth: 2,
+                                        ),
+                                      ),
+                                    )
+                                  : Text(
+                                      'Submit Update',
+                                      style: GoogleFonts.outfit(
+                                        color: Colors.white,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),

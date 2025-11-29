@@ -6,8 +6,11 @@ A Flutter mobile and web application for field workers to update civic issue pro
 
 - 📋 **Issue Management** - View assigned civic issues with detailed information
 - 📸 **Progress Photos** - Upload before/after photos with automatic compression
-- 📍 **Location Mapping** - View issue locations on interactive maps
+- � **Secure Updates** - 48-hour lock on completed issues to prevent tampering
+- 🖼️ **Mandatory Evidence** - Required photo evidence for every progress update
+- �📍 **Location Mapping** - View issue locations on interactive maps
 - 📊 **Progress Tracking** - Update progress from 0-100% with status changes
+- 🔔 **Smart Notifications** - Detailed updates with category and description context
 - 🔄 **Real-time Updates** - Instant synchronization with Supabase backend
 - 🌐 **Multi-language** - Support for English and Hindi
 - 📱 **Cross-platform** - Works on Android, iOS, and web browsers
