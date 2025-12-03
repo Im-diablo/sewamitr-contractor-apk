@@ -6,10 +6,13 @@ A Flutter mobile and web application for field workers to update civic issue pro
 
 - 📋 **Issue Management** - View assigned civic issues with detailed information
 - 📸 **Progress Photos** - Upload before/after photos with automatic compression
-- � **Secure Updates** - 48-hour lock on completed issues to prevent tampering
+- 🔒 **Secure Updates** - 48-hour lock on completed issues to prevent tampering
 - 🖼️ **Mandatory Evidence** - Required photo evidence for every progress update
-- �📍 **Location Mapping** - View issue locations on interactive maps
+- 📍 **Location Mapping** - View issue locations on interactive maps
 - 📊 **Progress Tracking** - Update progress from 0-100% with status changes
+- **📈 4-Stage Milestone Tracker** - Visual progress (Reported → Assigned → In Progress → Completed)
+- **📜 Update History** - View all previous progress updates with timeline
+- **💬 Worker Notes** - Add detailed descriptions with each update
 - 🔔 **Smart Notifications** - Detailed updates with category and description context
 - 🔄 **Real-time Updates** - Instant synchronization with Supabase backend
 - 🌐 **Multi-language** - Support for English and Hindi
@@ -89,7 +92,8 @@ flutter build apk --release
 lib/
 ├── main.dart                 # App entry point
 ├── models/
-│   └── issue_model.dart      # Issue data model
+│   ├── issue_model.dart      # Issue data model
+│   └── issue_update_model.dart  # Update history model (NEW)
 ├── services/
 │   ├── auth_service.dart     # Authentication service
 │   ├── issue_service.dart    # Issue management
@@ -102,6 +106,9 @@ lib/
 │       ├── worker_dashboard.dart
 │       ├── assigned_issues_screen.dart
 │       └── update_issue_screen.dart
+├── widgets/
+│   ├── milestone_tracker.dart   # 4-stage progress tracker (NEW)
+│   └── issue_timeline.dart      # Update history timeline (NEW)
 ├── theme/
 │   └── app_theme.dart        # App styling
 └── utils/
@@ -116,9 +123,10 @@ The app uses the following main tables in Supabase:
 
 - **`issues`** - Main issues table with worker assignments
 - **`users`** - Worker authentication and profiles
-- **`categories`** - Issue categories and types
+- **`issue_updates`** - Progress history with photos and worker notes (NEW)
+- **`notifications`** - User notifications for progress updates
 
-See `database/setup.sql` for complete schema and test data.
+See `database/setup.sql` for complete schema and RLS policies.
 
 ## 📱 App Permissions
 

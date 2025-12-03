@@ -232,6 +232,76 @@ GROUP BY category
 ORDER BY count DESC;
 
 -- ============================================
+-- 7. ISSUE UPDATES TABLE (Progress Tracking)
+-- ============================================
+-- Stores complete history of worker updates for milestone tracking
+
+CREATE TABLE IF NOT EXISTS issue_updates (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  issue_id UUID REFERENCES issues(id) ON DELETE CASCADE NOT NULL,
+  worker_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  description TEXT NOT NULL,
+  image_urls TEXT[] DEFAULT '{}',
+  progress INTEGER NOT NULL CHECK (progress >= 0 AND progress <= 100),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'in_progress', 'completed')),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Enable RLS
+ALTER TABLE issue_updates ENABLE ROW LEVEL SECURITY;
+
+-- RLS Policies for issue_updates
+CREATE POLICY "Workers can insert their own updates" ON issue_updates
+  FOR INSERT WITH CHECK (worker_id = auth.uid());
+
+CREATE POLICY "Workers can view updates for assigned issues" ON issue_updates
+  FOR SELECT USING (
+    EXISTS (
+      SELECT 1 FROM issues 
+      WHERE issues.id = issue_updates.issue_id 
+      AND issues.assigned_to = auth.uid()
+    )
+  );
+
+CREATE POLICY "Users can view updates for their issues" ON issue_updates
+  FOR SELECT USING (
+    EXISTS (
+      SELECT 1 FROM issues 
+      WHERE issues.id = issue_updates.issue_id 
+      AND issues.user_id = auth.uid()
+    )
+  );
+
+-- Indexes for performance
+CREATE INDEX IF NOT EXISTS idx_issue_updates_issue_id ON issue_updates(issue_id);
+CREATE INDEX IF NOT EXISTS idx_issue_updates_created_at ON issue_updates(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_issue_updates_worker_id ON issue_updates(worker_id);
+
+-- Helper function to get issue updates
+CREATE OR REPLACE FUNCTION get_issue_updates(p_issue_id UUID)
+RETURNS SETOF issue_updates AS $$
+BEGIN
+  RETURN QUERY
+  SELECT * FROM issue_updates
+  WHERE issue_id = p_issue_id
+  ORDER BY created_at ASC;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Helper function to get update count
+CREATE OR REPLACE FUNCTION get_issue_update_count(p_issue_id UUID)
+RETURNS INTEGER AS $$
+DECLARE
+  update_count INTEGER;
+BEGIN
+  SELECT COUNT(*) INTO update_count
+  FROM issue_updates
+  WHERE issue_id = p_issue_id;
+  RETURN update_count;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ============================================
 -- SETUP COMPLETE!
 -- ============================================
 

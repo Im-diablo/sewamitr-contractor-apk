@@ -10,10 +10,13 @@ import '../../services/auth_service.dart';
 import '../../services/issue_service.dart';
 import '../../services/language_service.dart';
 import '../../models/issue_model.dart';
+import '../../models/issue_update_model.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/animations.dart';
 import '../../utils/category_helper.dart';
 import '../../utils/image_optimizer.dart';
+import '../../widgets/milestone_tracker.dart';
+import '../../widgets/issue_timeline.dart';
 
 class UpdateIssueScreen extends StatefulWidget {
   final IssueModel issue;
@@ -35,12 +38,33 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
   bool _isEditable = true;
   String? _restrictionMessage;
 
+  // Milestone tracking
+  List<IssueUpdateModel> _updates = [];
+  bool _loadingUpdates = true;
+
   @override
   void initState() {
     super.initState();
     _selectedStatus = widget.issue.status;
     _progress = widget.issue.progress.toDouble();
     _checkEditability();
+    _loadUpdates();
+  }
+
+  Future<void> _loadUpdates() async {
+    try {
+      final updates = await IssueService().getIssueUpdates(widget.issue.id!);
+      if (mounted) {
+        setState(() {
+          _updates = updates;
+          _loadingUpdates = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingUpdates = false);
+      }
+    }
   }
 
   void _checkEditability() {
@@ -126,11 +150,10 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
   }
 
   Future<void> _submitUpdate() async {
-    if (!_isEditable) return; // Prevent submission if not editable
+    if (!_isEditable) return;
     if (_isSubmitting) return; 
     if (!_formKey.currentState!.validate()) return;
 
-    // Check if images are added
     if (_imageFiles.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -195,6 +218,15 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  DateTime? _getStartedAt() {
+    if (_updates.isEmpty) return null;
+    final firstInProgress = _updates.firstWhere(
+      (u) => u.status == 'in_progress',
+      orElse: () => _updates.first,
+    );
+    return firstInProgress.createdAt;
   }
 
   @override
@@ -378,6 +410,34 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
 
             const SizedBox(height: 24),
 
+            // Milestone Tracker
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: MilestoneTracker(
+                currentStatus: widget.issue.status,
+                progress: widget.issue.progress,
+                createdAt: widget.issue.createdAt,
+                isAssigned: widget.issue.assignedTo != null,
+                assignedAt: widget.issue.updatedAt,
+                startedAt: _getStartedAt(),
+                completedAt: widget.issue.completedAt,
+              ),
+            ),
+
+            const SizedBox(height: 24),
+
+            // Update History
+            if (_updates.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: IssueTimeline(
+                  updates: _updates,
+                  createdAt: widget.issue.createdAt,
+                ),
+              ),
+              const SizedBox(height: 24),
+            ],
+
             // Update Form
             Padding(
               padding: const EdgeInsets.all(16.0),
@@ -387,7 +447,7 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Update Progress',
+                      'Submit New Update',
                       style: GoogleFonts.outfit(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
@@ -447,7 +507,7 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
 
                     const SizedBox(height: 24),
 
-                    // Status Display (Read-only)
+                    // Status Display
                     FadeInSlide(
                       delay: 0.2,
                       child: Container(
@@ -641,6 +701,8 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
                           ),
                         ),
                       ),
+                    
+                    const SizedBox(height: 32),
                   ],
                 ),
               ),

@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/issue_model.dart';
+import '../models/issue_update_model.dart';
 
 class IssueService {
   final _supabase = Supabase.instance.client;
@@ -52,33 +53,30 @@ class IssueService {
     required String status,
   }) async {
     try {
-      // Create update log
-      final updateLog = UpdateLog(
-        workerId: workerId,
-        description: description,
-        imageUrls: imageUrls,
-        progress: progress,
-        status: status,
-        timestamp: DateTime.now(),
-      );
+      // Save to issue_updates table for milestone tracking
+      await _supabase.from('issue_updates').insert({
+        'issue_id': issueId,
+        'worker_id': workerId,
+        'description': description,
+        'image_urls': imageUrls,
+        'progress': progress,
+        'status': status,
+        'created_at': DateTime.now().toIso8601String(),
+      });
 
-      // Get current issue to append update log and get user_id for notification
+      // Get issue to get user_id for notification
       final issue = await _supabase
           .from('issues')
-          .select('user_id, update_logs, category, description') // Added description
+          .select('user_id, category, description')
           .eq('id', issueId)
           .single();
 
-      List<dynamic> updateLogs = issue['update_logs'] ?? [];
-      updateLogs.add(updateLog.toMap());
-
-      // Update issue with new progress, status, and update logs
+      // Update issue with new progress and status
       await _supabase
           .from('issues')
           .update({
             'status': status,
             'progress': progress,
-            'update_logs': updateLogs,
             'updated_at': DateTime.now().toIso8601String(),
             if (status == 'completed') 'completed_at': DateTime.now().toIso8601String(),
           })
@@ -90,20 +88,21 @@ class IssueService {
         
         // Get first 2 words of description
         final rawDesc = issue['description']?.toString() ?? '';
-        final words = rawDesc.trim().split(RegExp(r'\s+')); // Split by whitespace
+        final words = rawDesc.trim().split(RegExp(r'\\s+'));
         final truncatedDesc = words.length > 2 
             ? '${words.take(2).join(' ')}...' 
             : rawDesc;
 
         final title = 'UPDATE: $category: $truncatedDesc';
-        final baseMessage = 'Your issue is now $progress% complete ($status)';
-        final finalMessage = '$baseMessage\n\nMessage from worker: $description';
+        final message = '''Your issue is now $progress% complete ($status)
+
+Message from worker: $description''';
 
         await _supabase.from('notifications').insert({
           'user_id': issue['user_id'],
           'issue_id': issueId,
           'title': title,
-          'message': finalMessage,
+          'message': message,
           'type': 'progress',
           'is_read': false,
           'created_at': DateTime.now().toIso8601String(),
@@ -130,6 +129,40 @@ class IssueService {
     } catch (e) {
       print('Error getting issue: $e');
       return null;
+    }
+  }
+
+  // Get issue updates for milestone tracking
+  Future<List<IssueUpdateModel>> getIssueUpdates(String issueId) async {
+    try {
+      final response = await _supabase
+          .from('issue_updates')
+          .select()
+          .eq('issue_id', issueId)
+          .order('created_at', ascending: true);
+      
+      if (response == null) return [];
+      
+      return (response as List)
+          .map((data) => IssueUpdateModel.fromMap(data))
+          .toList();
+    } catch (e) {
+      print('Error fetching issue updates: $e');
+      return [];
+    }
+  }
+
+  Future<int> getIssueUpdateCount(String issueId) async {
+    try {
+      final response = await _supabase
+          .from('issue_updates')
+          .select('id')
+          .eq('issue_id', issueId);
+      
+      if (response == null) return 0;
+      return (response as List).length;
+    } catch (e) {
+      return 0;
     }
   }
 }
