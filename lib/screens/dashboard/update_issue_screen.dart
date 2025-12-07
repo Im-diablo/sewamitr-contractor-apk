@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:provider/provider.dart';
@@ -6,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:http/http.dart' as http;
 import '../../services/auth_service.dart';
 import '../../services/issue_service.dart';
 import '../../services/language_service.dart';
@@ -34,6 +36,7 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
   bool _isLoading = false;
   late String _selectedStatus;
   late double _progress;
+  late double _initialProgress; // Store initial progress to prevent backward updates
 
   bool _isEditable = true;
   String? _restrictionMessage;
@@ -47,6 +50,7 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
     super.initState();
     _selectedStatus = widget.issue.status;
     _progress = widget.issue.progress.toDouble();
+    _initialProgress = widget.issue.progress.toDouble(); // Store initial progress
     _checkEditability();
     _loadUpdates();
   }
@@ -164,6 +168,17 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
       return;
     }
 
+    // Prevent backward progress
+    if (_progress < _initialProgress) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Cannot reduce progress below ${_initialProgress.toInt()}%'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     _isSubmitting = true;
     setState(() => _isLoading = true);
 
@@ -191,6 +206,14 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
       if (!mounted) return;
 
       if (success) {
+        // Create notification for the citizen who reported the issue
+        try {
+          await _createNotificationForCitizen();
+        } catch (e) {
+          debugPrint('Error creating notification: $e');
+          // Don't fail the update if notification fails
+        }
+        
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -227,6 +250,53 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
       orElse: () => _updates.first,
     );
     return firstInProgress.createdAt;
+  }
+
+  Future<void> _createNotificationForCitizen() async {
+    final progress = _progress.toInt();
+    
+    // Determine title based on progress
+    String title;
+    if (progress == 100) {
+      title = 'Issue Resolved ✅';
+    } else if (progress >= 75) {
+      title = 'Almost Complete 🔧';
+    } else if (progress >= 50) {
+      title = 'Work in Progress 🚧';
+    } else if (progress >= 25) {
+      title = 'Issue Acknowledged 👍';
+    } else {
+      title = 'Update Available 📋';
+    }
+    
+    // Use worker's actual update description as the message
+    final message = _descriptionController.text.isNotEmpty 
+        ? _descriptionController.text 
+        : 'Your issue has been updated to $progress% complete';
+    
+    // Call notification server (Railway production)
+    try {
+      final response = await http.post(
+        Uri.parse('https://admin-panel-react-production.up.railway.app/api/send-notification'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'userId': widget.issue.userId,
+          'title': '$title ($progress%)',
+          'message': message,
+          'issueId': widget.issue.id,
+          'type': 'progress',
+        }),
+      );
+      
+      if (response.statusCode == 200) {
+        debugPrint('✅ Notification sent successfully via FCM');
+      } else {
+        debugPrint('⚠️ Notification server returned: ${response.statusCode}');
+      }
+    } catch (e) {
+      debugPrint('❌ Error sending notification: $e');
+      debugPrint('⚠️ Make sure notification server is running on your computer');
+    }
   }
 
   @override
@@ -602,10 +672,22 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
                                 ),
                                 child: Slider(
                                   value: _progress,
-                                  min: 0,
+                                  min: _initialProgress, // Prevent backward progress
                                   max: 100,
                                   divisions: 20,
                                   onChanged: (value) {
+                                    // Prevent reducing progress below initial value
+                                    if (value < _initialProgress) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Cannot reduce progress below ${_initialProgress.toInt()}%'),
+                                          backgroundColor: Colors.red,
+                                          duration: const Duration(seconds: 2),
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    
                                     setState(() {
                                       _progress = value;
                                       if (_progress == 100) {

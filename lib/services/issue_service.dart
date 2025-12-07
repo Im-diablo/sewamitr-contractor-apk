@@ -53,6 +53,21 @@ class IssueService {
     required String status,
   }) async {
     try {
+      // Get current issue to validate progress
+      final currentIssue = await _supabase
+          .from('issues')
+          .select('progress, user_id, category, description')
+          .eq('id', issueId)
+          .single();
+      
+      final currentProgress = currentIssue['progress'] as int? ?? 0;
+      
+      // Prevent backward progress
+      if (progress < currentProgress) {
+        print('Error: Cannot reduce progress from $currentProgress% to $progress%');
+        return false;
+      }
+
       // Save to issue_updates table for milestone tracking
       await _supabase.from('issue_updates').insert({
         'issue_id': issueId,
@@ -64,13 +79,6 @@ class IssueService {
         'created_at': DateTime.now().toIso8601String(),
       });
 
-      // Get issue to get user_id for notification
-      final issue = await _supabase
-          .from('issues')
-          .select('user_id, category, description')
-          .eq('id', issueId)
-          .single();
-
       // Update issue with new progress and status
       await _supabase
           .from('issues')
@@ -81,33 +89,6 @@ class IssueService {
             if (status == 'completed') 'completed_at': DateTime.now().toIso8601String(),
           })
           .eq('id', issueId);
-          
-      // Send notification to user
-      if (issue['user_id'] != null) {
-        final category = issue['category']?.toString().toUpperCase() ?? 'ISSUE';
-        
-        // Get first 2 words of description
-        final rawDesc = issue['description']?.toString() ?? '';
-        final words = rawDesc.trim().split(RegExp(r'\\s+'));
-        final truncatedDesc = words.length > 2 
-            ? '${words.take(2).join(' ')}...' 
-            : rawDesc;
-
-        final title = 'UPDATE: $category: $truncatedDesc';
-        final message = '''Your issue is now $progress% complete ($status)
-
-Message from worker: $description''';
-
-        await _supabase.from('notifications').insert({
-          'user_id': issue['user_id'],
-          'issue_id': issueId,
-          'title': title,
-          'message': message,
-          'type': 'progress',
-          'is_read': false,
-          'created_at': DateTime.now().toIso8601String(),
-        });
-      }
 
       return true;
     } catch (e) {
@@ -163,6 +144,33 @@ Message from worker: $description''';
       return (response as List).length;
     } catch (e) {
       return 0;
+    }
+  }
+
+  // Create notification for citizen
+  Future<void> createNotification({
+    required String userId,
+    required String issueId,
+    required String title,
+    required String message,
+    required String type,
+  }) async {
+    try {
+      // Create notification in database (will be delivered via Supabase realtime)
+      await _supabase.from('notifications').insert({
+        'user_id': userId,
+        'issue_id': issueId,
+        'title': title,
+        'message': message,
+        'type': type,
+        'is_read': false,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      
+      print('✅ Notification created successfully');
+    } catch (e) {
+      print('Error creating notification: $e');
+      rethrow;
     }
   }
 }
