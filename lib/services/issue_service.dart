@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:http/http.dart' as http;
 import '../models/issue_model.dart';
 import '../models/issue_update_model.dart';
 
@@ -11,7 +13,7 @@ class IssueService {
     try {
       final response = await _supabase
           .from('issues')
-          .select()
+          .select('*')
           .eq('assigned_to', workerId)
           .order('created_at', ascending: false);
       
@@ -56,7 +58,7 @@ class IssueService {
       // Get current issue to validate progress
       final currentIssue = await _supabase
           .from('issues')
-          .select('progress, user_id, category, description')
+          .select('progress')
           .eq('id', issueId)
           .single();
       
@@ -102,7 +104,7 @@ class IssueService {
     try {
       final response = await _supabase
           .from('issues')
-          .select()
+          .select('*')
           .eq('id', issueId)
           .single();
       
@@ -147,7 +149,7 @@ class IssueService {
     }
   }
 
-  // Create notification for citizen
+  // Create notification for citizen via backend API (FCM)
   Future<void> createNotification({
     required String userId,
     required String issueId,
@@ -156,20 +158,53 @@ class IssueService {
     required String type,
   }) async {
     try {
-      // Create notification in database (will be delivered via Supabase realtime)
-      await _supabase.from('notifications').insert({
-        'user_id': userId,
-        'issue_id': issueId,
-        'title': title,
-        'message': message,
-        'type': type,
-        'is_read': false,
-        'created_at': DateTime.now().toIso8601String(),
-      });
+      print('🔔 [WORKER] Creating notification via backend API...');
+      print('🔔 [WORKER] User ID: $userId');
+      print('🔔 [WORKER] Issue ID: $issueId');
+      print('🔔 [WORKER] Title: $title');
+      print('🔔 [WORKER] Message: $message');
+      print('🔔 [WORKER] Type: $type');
       
-      print('✅ Notification created successfully');
-    } catch (e) {
-      print('Error creating notification: $e');
+      // Extract progress from title (e.g., "Almost Complete 🔧 (88%)" -> 88)
+      final progressMatch = RegExp(r'\((\d+)%\)').firstMatch(title);
+      final progress = progressMatch != null ? int.parse(progressMatch.group(1)!) : 0;
+      
+      print('🔔 [WORKER] Extracted progress: $progress%');
+      
+      // Call backend API to send FCM notification
+      final backendUrl = 'https://admin-panel-react-production.up.railway.app';
+      final apiUrl = '$backendUrl/api/notifications/worker-update';
+      
+      print('🔔 [WORKER] Calling API: $apiUrl');
+      
+      final response = await http.post(
+        Uri.parse(apiUrl),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'userId': userId,
+          'issueId': issueId,
+          'progress': progress,
+          'description': message,
+        }),
+      );
+      
+      print('🔔 [WORKER] API Response Status: ${response.statusCode}');
+      print('🔔 [WORKER] API Response Body: ${response.body}');
+      
+      if (response.statusCode == 200) {
+        final responseData = json.decode(response.body);
+        print('🔔 [WORKER] ✅ Notification sent successfully via backend');
+        print('🔔 [WORKER] Response: $responseData');
+        print('🔔 [WORKER] 📱 Citizen should receive FCM push notification');
+      } else {
+        print('🔔 [WORKER] ❌ Backend returned error: ${response.statusCode}');
+        print('🔔 [WORKER] ❌ Response body: ${response.body}');
+        throw Exception('Backend returned ${response.statusCode}: ${response.body}');
+      }
+    } catch (e, stackTrace) {
+      print('🔔 [WORKER] ❌ Error creating notification: $e');
+      print('🔔 [WORKER] ❌ Error type: ${e.runtimeType}');
+      print('🔔 [WORKER] ❌ Stack trace: $stackTrace');
       rethrow;
     }
   }

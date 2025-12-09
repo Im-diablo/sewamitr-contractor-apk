@@ -4,7 +4,7 @@ A Flutter mobile and web application for field workers to update civic issue pro
 
 ## ✨ Features
 
-- 📋 **Issue Management** - View assigned civic issues with detailed information
+- 📋 **Issue Management** - View assigned civic issues with detailed information (Description, Priority, Location)
 - 📸 **Progress Photos** - Upload before/after photos with automatic compression
 - 🔒 **Secure Updates** - 48-hour lock on completed issues to prevent tampering
 - 🖼️ **Mandatory Evidence** - Required photo evidence for every progress update
@@ -72,6 +72,15 @@ flutter pub get
 SUPABASE_URL=https://your-project-id.supabase.co
 SUPABASE_ANON_KEY=your-anon-key-here
 ```
+
+### 4. Create Worker Accounts
+The app requires users with the `worker` role to log in.
+1.  Sign up a user through the client app or Supabase dashboard.
+2.  Go to the `users` table in your Supabase database.
+3.  Find the user and change their `role` column value from `user` to `worker`.
+    ```sql
+    UPDATE users SET role = 'worker' WHERE email = 'worker@example.com';
+    ```
 
 ### 4. Run the App
 

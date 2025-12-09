@@ -15,6 +15,7 @@ class IssueModel {
   final int progress;
   final String? assignedTo;
   final DateTime? completedAt;
+  final String priority;
   final List<UpdateLog> updateLogs;
 
   IssueModel({
@@ -34,6 +35,7 @@ class IssueModel {
     this.upvotes = 0,
     this.progress = 0,
     this.assignedTo,
+    this.priority = 'medium',
     this.updateLogs = const [],
   });
 
@@ -55,6 +57,7 @@ class IssueModel {
       upvotes: map['upvotes'] ?? 0,
       progress: map['progress'] ?? 0,
       assignedTo: map['assigned_to'],
+      priority: map['priority'] ?? 'medium',
       updateLogs: map['update_logs'] != null 
           ? (map['update_logs'] as List).map((log) => UpdateLog.fromMap(log)).toList()
           : [],
@@ -78,6 +81,7 @@ class IssueModel {
       'upvotes': upvotes,
       'progress': progress,
       'assigned_to': assignedTo,
+      'priority': priority,
     };
   }
 }

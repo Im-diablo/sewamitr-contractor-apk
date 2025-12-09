@@ -206,18 +206,38 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
       if (!mounted) return;
 
       if (success) {
+        debugPrint('🔔 Issue updated successfully, creating notification...');
+        
         // Create notification for the citizen who reported the issue
+        // Do this BEFORE navigation to ensure it completes
+        bool notificationSent = false;
         try {
           await _createNotificationForCitizen();
-        } catch (e) {
-          debugPrint('Error creating notification: $e');
-          // Don't fail the update if notification fails
+          notificationSent = true;
+          debugPrint('🔔 ✅ Notification sent successfully');
+        } catch (e, stackTrace) {
+          debugPrint('🔔 ❌ Error creating notification: $e');
+          debugPrint('🔔 ❌ Stack trace: $stackTrace');
+          // Don't fail the update if notification fails, but warn the user
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Update saved but notification failed to send'),
+                backgroundColor: Colors.orange,
+                duration: Duration(seconds: 3),
+              ),
+            );
+          }
         }
+        
+        if (!mounted) return;
         
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Issue updated successfully'),
+          SnackBar(
+            content: Text(notificationSent 
+                ? 'Issue updated successfully' 
+                : 'Issue updated (notification pending)'),
             backgroundColor: Colors.green,
           ),
         );
@@ -253,7 +273,12 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
   }
 
   Future<void> _createNotificationForCitizen() async {
+    debugPrint('🔔 [WORKER] _createNotificationForCitizen called');
+    debugPrint('🔔 [WORKER] Issue ID: ${widget.issue.id}');
+    debugPrint('🔔 [WORKER] Citizen User ID: ${widget.issue.userId}');
+    
     final progress = _progress.toInt();
+    debugPrint('🔔 [WORKER] Progress: $progress%');
     
     // Determine title based on progress
     String title;
@@ -274,28 +299,27 @@ class _UpdateIssueScreenState extends State<UpdateIssueScreen> {
         ? _descriptionController.text 
         : 'Your issue has been updated to $progress% complete';
     
-    // Call notification server (Railway production)
+    debugPrint('🔔 [WORKER] Notification title: $title ($progress%)');
+    debugPrint('🔔 [WORKER] Notification message: $message');
+    
+    // Create notification directly in Supabase database
+    // This will be delivered to the citizen app via real-time subscription
     try {
-      final response = await http.post(
-        Uri.parse('https://admin-panel-react-production.up.railway.app/api/send-notification'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'userId': widget.issue.userId,
-          'title': '$title ($progress%)',
-          'message': message,
-          'issueId': widget.issue.id,
-          'type': 'progress',
-        }),
+      final issueService = IssueService();
+      await issueService.createNotification(
+        userId: widget.issue.userId,
+        issueId: widget.issue.id!,
+        title: '$title ($progress%)',
+        message: message,
+        type: 'progress',
       );
       
-      if (response.statusCode == 200) {
-        debugPrint('✅ Notification sent successfully via FCM');
-      } else {
-        debugPrint('⚠️ Notification server returned: ${response.statusCode}');
-      }
-    } catch (e) {
-      debugPrint('❌ Error sending notification: $e');
-      debugPrint('⚠️ Make sure notification server is running on your computer');
+      debugPrint('🔔 [WORKER] ✅ Notification created successfully in database');
+      debugPrint('🔔 [WORKER] 📱 Citizen will receive notification via real-time subscription');
+    } catch (e, stackTrace) {
+      debugPrint('🔔 [WORKER] ❌ Error creating notification: $e');
+      debugPrint('🔔 [WORKER] ❌ Stack trace: $stackTrace');
+      rethrow;
     }
   }
 
