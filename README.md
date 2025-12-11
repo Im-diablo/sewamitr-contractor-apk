@@ -29,6 +29,9 @@ A Flutter mobile and web application for field workers to update civic issue pro
 
 ## 🚀 Quick Start
 
+> [!IMPORTANT]
+> For detailed setup instructions, please refer to the **[Setup Guide](setup.md)**.
+
 ### Prerequisites
 
 - Flutter SDK 3.0+
@@ -49,31 +52,13 @@ cd worker-apk
 flutter pub get
 ```
 
-### 3. Setup Supabase
+### 3. Database Setup
 
-1. **Create a Supabase Project**: Go to [Supabase](https://supabase.com/) and create a new project.
-2. **Run Main Database Setup**:
-   - Open the SQL Editor in Supabase.
-   - Copy and paste the content of `db.sql` (from the root or main app directory) and run it. This creates the core tables (`users`, `issues`, etc.).
-3. **Run Worker App Setup**:
-   - Open `database/setup.sql` from this project.
-   - Copy and paste its content into the Supabase SQL Editor and run it.
-   - This script adds worker-specific columns (`role`, `assigned_to`), functions, and policies.
-   - See `database/DATABASE_SETUP.md` for detailed documentation.
-4. **Create Storage Bucket**:
-   - Go to Storage in Supabase.
-   - Create a new public bucket named `sewamitr`.
-5. **Configure Environment Variables**:
-   - Copy `.env.example` to `.env`.
-   - Get your Project URL and Anon Key from Supabase Project Settings > API.
-   - Update `.env`:
-
-```env
-SUPABASE_URL=https://your-project-id.supabase.co
-SUPABASE_ANON_KEY=your-anon-key-here
-```
+1. **Run Core Schema**: Run `db.sql` (from main app).
+2. **Run Worker Setup**: Run `database/setup.sql` (from this working directory) in Supabase SQL Editor.
 
 ### 4. Create Worker Accounts
+
 The app requires users with the `worker` role to log in.
 1.  Sign up a user through the client app or Supabase dashboard.
 2.  Go to the `users` table in your Supabase database.
@@ -82,7 +67,7 @@ The app requires users with the `worker` role to log in.
     UPDATE users SET role = 'worker' WHERE email = 'worker@example.com';
     ```
 
-### 4. Run the App
+### 5. Run the App
 
 ```bash
 # Mobile (Android/iOS)
@@ -121,9 +106,9 @@ lib/
 ├── theme/
 │   └── app_theme.dart        # App styling
 └── utils/
-    ├── animations.dart       # UI animations
-    ├── category_helper.dart  # Category utilities
-    └── image_optimizer.dart  # Image compression
+│   ├── animations.dart       # UI animations
+│   ├── category_helper.dart  # Category utilities
+│   └── image_optimizer.dart  # Image compression
 ```
 
 ## 🗄️ Database Schema
